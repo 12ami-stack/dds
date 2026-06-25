@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>回転攻撃・ステージ攻略</title>
+  <style>
+    body { background: #111; color: #eee; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; overflow: hidden; }
+    canvas { background: #000; border: 1px solid #555; cursor: crosshair; }
+  </style>
+</head>
+<body>
+  <canvas id="game" width="600" height="600"></canvas>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const cx = canvas.width / 2, cy = canvas.height / 2;
+    
+    let stage = 1;
+    let blocks = [];
+    const fieldRadius = 250;
+    const paddleWidthAngle = Math.PI / 16;
+    let paddleAngle = 0, ballT = 0.5, ballVel = 0.0075;
+
+    function initStage() {
+      blocks = [];
+      const count = 32;
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2;
+        let hp = 0, color = "#4af";
+
+        if (stage === 1) { hp = 0; color = "#4af"; }
+        else if (stage === 2) { hp = 1; color = "#4f4"; }
+        else if (stage === 3) { hp = 2; color = "#f44"; }
+        else if (stage >= 4 && stage <= 6) { hp = 0; color = `hsl(${stage * 60}, 70%, 50%)`; }
+        else if (stage >= 7 && stage <= 9) { hp = (stage - 6) - 1; color = `hsl(${(stage-6)*120}, 20%, 20%)`; }
+        else if (stage >= 10 && stage <= 12) { hp = 0; color = `hsl(${stage * 30}, 80%, 40%)`; }
+        else { hp = 0; color = `hsl(${Math.random()*360}, 70%, 60%)`; }
+
+        blocks.push({ x: cx + Math.cos(angle) * 220, y: cy + Math.sin(angle) * 220, hp, color, alive: true });
+      }
+    }
+
+    window.addEventListener("mousemove", e => {
+      const rect = canvas.getBoundingClientRect();
+      paddleAngle = Math.atan2(e.clientY - rect.top - cy, e.clientX - rect.left - cx);
+    });
+
+    function update() {
+      ballT += ballVel;
+      if (ballT <= 0 || ballT >= 1) { ballVel *= -1; ballT = Math.max(0, Math.min(1, ballT)); }
+      
+      const t = ballT * 2 - 1;
+      const ballX = cx + Math.cos(paddleAngle) * (t * fieldRadius);
+      const ballY = cy + Math.sin(paddleAngle) * (t * fieldRadius);
+
+      for (let b of blocks) {
+        if (!b.alive) continue;
+        if (Math.hypot(ballX - b.x, b.y - ballY) < 20) {
+          b.hp--;
+          ballVel *= -1;
+          if (b.hp < 0) b.alive = false;
+          else {
+            if (b.hp === 1) b.color = "#4f4";
+            else if (b.hp === 0) b.color = "#4af";
+          }
+          if (!blocks.find(b => b.alive)) { stage++; initStage(); }
+          break;
+        }
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, 600, 600);
+      
+      // 円枠
+      ctx.strokeStyle = "#444";
+      ctx.beginPath(); ctx.arc(cx, cy, fieldRadius, 0, Math.PI * 2); ctx.stroke();
+      
+      // ブロック
+      blocks.forEach(b => { if (b.alive) { ctx.fillStyle = b.color; ctx.fillRect(b.x-10, b.y-10, 20, 20); } });
+
+      // パドル
+      ctx.strokeStyle = "#fa4";
+      ctx.lineWidth = 10;
+      [paddleAngle, paddleAngle + Math.PI].forEach(a => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, fieldRadius + 10, a - paddleWidthAngle, a + paddleWidthAngle);
+        ctx.stroke();
+      });
+
+      // ボール
+      const t = ballT * 2 - 1;
+      ctx.fillStyle = "#fff";
+      ctx.beginPath(); ctx.arc(cx + Math.cos(paddleAngle)*(t*fieldRadius), cy + Math.sin(paddleAngle)*(t*fieldRadius), 8, 0, Math.PI * 2); ctx.fill();
+
+      update();
+      requestAnimationFrame(draw);
+    }
+
+    initStage();
+    draw();
+  </script>
+</body>
+</html>
